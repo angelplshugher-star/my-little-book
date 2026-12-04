@@ -237,6 +237,14 @@ footer b{font:700 22px Mali,serif;color:var(--pink);margin-right:10px}
 .hint.bad{color:light-dark(#b3261e,#ffb4a6);font-weight:600}
 .toast.warn{background:var(--orange);color:#2a1520;border-color:#2a1520}
 .bar span:last-child{white-space:nowrap;font-family:Mali,serif}
+.tgm{display:flex;align-items:baseline;gap:10px;font:700 24px Mali,sans-serif;color:var(--bur);margin:24px 0 10px}.tgm .mut{font-weight:400}
+.tgm.bad{color:light-dark(#b3261e,#ffb4a6)}
+.dh.now{background:color-mix(in srgb,var(--lime) 55%,var(--paper))}
+.tq{display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--ink);border-radius:18px;padding:14px;background:var(--paper);margin-bottom:16px}
+.tqd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tqd>.mut{margin-right:4px}
+.tqpick{display:flex;align-items:center;gap:8px;flex:1 1 220px}
+.tqpick .in{flex:1;min-width:0}
 .dh{display:flex;justify-content:space-between;padding:10px 14px;background:color-mix(in srgb,var(--c) 30%,var(--paper));font-size:14px;font-weight:600}
 .dot{width:14px;height:14px;border-radius:50%;background:var(--cc);border:1.5px solid #2a1520;flex:none;margin:0 6px}
 .prog{height:12px;border-radius:99px;border:1.5px solid var(--ink);overflow:hidden;margin:6px 0 2px;background:var(--paper)}
@@ -413,7 +421,7 @@ function dueTag(t){if(!t.due)return'';if(t.done)return`<span class="tag">${thDat
   if(t.due===addDays(TODAY,1))return'<span class="tag c" style="--cc:var(--lime)">พรุ่งนี้</span>';return`<span class="tag">${thDate(t.due)}</span>`}
 const todoSort=(a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0)||((b.pri||1)-(a.pri||1))||(a.t-b.t);
 const rm=id=>`<button class="ico" data-rm="${esc(id)}" aria-label="ลบ">${I.del}</button>`;
-const todoRow=t=>`<div class="row ${t.done?'done':''}" style="--c:var(--blue)"><input type="checkbox" class="ck" data-tg="${esc(t.id)}" ${t.done?'checked':''} aria-label="เสร็จแล้ว"><div class="tx" data-ed="${esc(t.id)}"><b>${esc(t.text)}</b>${dueTag(t)}${t.pri>1?`<span class="tag c" style="--cc:var(--pink)">${PRI[t.pri]}</span>`:''}</div>${rm(t.id)}</div>`;
+const todoRow=(t,hide)=>`<div class="row ${t.done?'done':''}" style="--c:var(--blue)"><input type="checkbox" class="ck" data-tg="${esc(t.id)}" ${t.done?'checked':''} aria-label="เสร็จแล้ว"><div class="tx" data-ed="${esc(t.id)}"><b>${esc(t.text)}</b>${hide?'':dueTag(t)}${t.pri>1?`<span class="tag c" style="--cc:var(--pink)">${PRI[t.pri]}</span>`:''}</div>${rm(t.id)}</div>`;
 const wishRow=w=>`<div class="row ${w.got?'done':''}" style="--c:var(--orange)"><input type="checkbox" class="ck" data-tg="${esc(w.id)}" ${w.got?'checked':''} aria-label="ได้แล้ว"><div class="tx" data-ed="${esc(w.id)}"><b>${esc(w.name)}</b>${w.pri>1?`<span class="tag c" style="--cc:var(--pink)">${w.pri==3?'อยากได้มาก':'อยากได้'}</span>`:''}${w.note?`<span class="mut">${esc(w.note)}</span>`:''}</div>${/^https:\/\//.test(w.url||'')?`<a class="ico" href="${esc(w.url)}" target="_blank" rel="noopener" aria-label="เปิดลิงก์">${I.link}</a>`:''}<div class="amt">${w.price?baht(w.price):''}</div>${rm(w.id)}</div>`;
 const evRow=e=>{const c=evCat(e);return`<div class="ev" style="--cc:${c?c[2]:'#e8dcd0'}"><div class="tm">${esc(e.start||'ทั้งวัน')}${e.end?`<small>ถึง ${esc(e.end)}</small>`:''}</div><div class="bd" data-ed="${esc(e.id)}"><b>${esc(e.title)}</b>${c?`<span class="tag c">${esc(c[1])}</span>`:''}${e.place?`<span class="mut">${esc(e.place)}</span> `:''}${repOf(e)?`<span class="tag">${REP[repOf(e)]}</span>`:''}</div>${rm(e.id)}</div>`};
 const txRow=x=>{const c=CM[x.cat]||CM.other;return`<div class="row"><span class="dot" style="--cc:${c.c}"></span><div class="tx" data-ed="${esc(x.id)}"><b>${esc(x.note||c.l)}</b><span class="tag c" style="--cc:${c.c}">${c.l}</span>${x.bill?'<span class="tag">ประจำเดือน</span>':''}</div><div class="amt ${x.type==="in"?"pos":""}">${x.type==='in'?'+':'−'}${baht(x.amt)}</div>${rm(x.id)}</div>`};
@@ -525,13 +533,31 @@ wish(){
   ${ws.length?`<div class="list">${ws.map(wishRow).join('')}</div>`:empty('ลิสต์ยังว่าง พิมพ์ของที่อยากได้ด้านบนแล้วกดเพิ่ม')}</div>`},
 
 todo(){
-  let ts=of('todo').sort(todoSort);const n=ts.filter(t=>t.done).length;
-  if(tFilter==='open')ts=ts.filter(t=>!t.done);if(tFilter==='done')ts=ts.filter(t=>t.done);
-  return vh('To-do list','สิ่งที่ต้องทำ','check','var(--blue)',`<button class="btn" data-new="todo">+ เพิ่มแบบละเอียด</button>`)+`<div class="wrap sec">
-  <form class="quick" id="qa" data-kind="todo"><input class="in" id="qa1" data-k name="a" placeholder="ต้องทำอะไร…" autocomplete="off"><input class="in" id="qa2" data-k name="b" type="date" style="flex:0 1 170px" aria-label="กำหนดส่ง"><button class="btn">เพิ่ม</button></form>
-  <div class="sh"><div class="chips">${[['all','ทั้งหมด'],['open','ยังไม่เสร็จ'],['done','เสร็จแล้ว']].map(([k,l])=>`<button class="chip ${tFilter===k?'on':''}" data-tf="${k}">${l}</button>`).join('')}</div>${n?`<button class="btn sm o" id="clr" style="margin-left:auto">ลบที่เสร็จแล้ว (${n})</button>`:''}</div>
-  ${ts.length?`<div class="list">${ts.map(todoRow).join('')}</div>`:empty(tFilter==='done'?'ยังไม่มีงานที่เสร็จ':'ไม่มีงานค้าง เยี่ยมมาก!')}</div>`},
-
+  const all=of('todo'),nDone=all.filter(t=>t.done).length,TM=addDays(TODAY,1);
+  const open=all.filter(t=>!t.done),done=all.filter(t=>t.done).sort((x,y)=>(y.due||'').localeCompare(x.due||'')||(y.u||0)-(x.u||0));
+  const byPri=(x,y)=>((y.pri||1)-(x.pri||1))||(x.t-y.t);
+  const over=open.filter(t=>t.due&&t.due<TODAY).sort((x,y)=>x.due.localeCompare(y.due)||byPri(x,y));
+  const dated=open.filter(t=>t.due&&t.due>=TODAY).sort((x,y)=>x.due.localeCompare(y.due)||byPri(x,y));
+  const nodate=open.filter(t=>!t.due).sort(byPri);
+  const sec=(title,cls,count,body)=>`<h3 class="tgm ${cls}">${title}<span class="mut">${count} งาน</span></h3>${body}`;
+  let out='';
+  if(tFilter!=='done'){
+    if(over.length)out+=sec('เลยกำหนดแล้ว','bad',over.length,`<div class="list">${over.map(t=>todoRow(t)).join('')}</div>`);
+    const months={};dated.forEach(t=>(months[t.due.slice(0,7)]=months[t.due.slice(0,7)]||[]).push(t));
+    for(const [ym,arr] of Object.entries(months)){const days={};arr.forEach(t=>(days[t.due]=days[t.due]||[]).push(t));
+      out+=sec(monName(ym),'',arr.length,`<div class="list">${Object.entries(days).map(([d,ts])=>`<div class="dh ${d===TODAY?'now':''}"><span>${thDate(d,{weekday:'short',day:'numeric',month:'short'})}${d===TODAY?' · วันนี้':d===TM?' · พรุ่งนี้':''}</span><span>${ts.length} งาน</span></div>${ts.map(t=>todoRow(t,true)).join('')}`).join('')}</div>`)}
+    if(nodate.length)out+=sec('ไม่มีกำหนดวัน','',nodate.length,`<div class="list">${nodate.map(t=>todoRow(t)).join('')}</div>`);
+  }
+  if(tFilter!=='open'&&done.length)out+=sec('เสร็จแล้ว','',done.length,`<div class="list">${done.map(t=>todoRow(t)).join('')}</div>`);
+  if(!out)out=empty(tFilter==='done'?'ยังไม่มีงานที่เสร็จ':'ไม่มีงานค้าง เยี่ยมมาก! ลองเพิ่มงานด้านบนดูสิ');
+  return vh('To-do list','สิ่งที่ต้องทำ','check','var(--blue)',`<button class="btn" data-new="todo">+ เพิ่มแบบละเอียด</button>`)+`<div class="wrap sec" style="--c:var(--blue)">
+  <form class="tq" id="qa" data-kind="todo">
+   <input class="in" id="qa1" data-k name="a" placeholder="ต้องทำอะไร…" autocomplete="off">
+   <div class="tqd"><span class="mut">วันที่</span>${[['0','วันนี้'],['1','พรุ่งนี้'],['7','สัปดาห์หน้า'],['','ไม่ระบุ']].map(([k,l])=>`<button type="button" class="chip" data-qd="${k}">${l}</button>`).join('')}
+    <label class="tqpick"><span class="mut">หรือเลือกวัน</span><input class="in" id="qa2" data-k name="b" type="date" aria-label="วันที่ของงาน"></label></div>
+   <button class="btn">+ เพิ่มงาน</button></form>
+  <div class="sh"><div class="chips">${[['all','ทั้งหมด'],['open','ยังไม่เสร็จ'],['done','เสร็จแล้ว']].map(([k,l])=>`<button class="chip ${tFilter===k?'on':''}" data-tf="${k}">${l}</button>`).join('')}</div>${nDone?`<button class="btn sm o" id="clr" style="margin-left:auto">ลบที่เสร็จแล้ว (${nDone})</button>`:''}</div>
+  ${out}</div>`},
 cal(){
   const[y,m]=calMon.split('-').map(Number),first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay());
   const fe=e=>calF==='all'||e.cat===calF;
@@ -644,6 +670,7 @@ document.addEventListener('submit',e=>{
 });
 $('#mebtn').onclick=()=>{const p=prof();if(p)openEd('profile',p)};
 
+function syncQd(){const v=$('#qa2')?.value||'';document.querySelectorAll('[data-qd]').forEach(b=>{const k=b.dataset.qd;b.classList.toggle('on',k===''?!v:v===addDays(TODAY,+k))})}
 function render(){
   const gk=gateState(),p=prof();
   if(gk){document.body.classList.add('gated');if(gk!==gateKey)renderGate(gk);return}
@@ -659,6 +686,7 @@ function render(){
   const f=document.getElementById(focusTt?'tt':fid);focusTt=false;
   if(f){f.focus({preventScroll:true});try{if(cur!=null)f.setSelectionRange(cur,cur)}catch(e){}}
   const ov=goalList(THISM).filter(x=>x.sp>x.lim);
+  if(view==='todo')syncQd();
   const s=mStats(THISM);$('#ann').textContent=ov.length?`✦ ระวัง! ${ov.map(x=>x.l).join(', ')} ใช้เกินเป้าแล้ว ✦`:`✦ เดือนนี้เหลือ ${baht(s.bal)} · นัดวันนี้ ${evOn(TODAY).length} · งานค้าง ${of('todo').filter(t=>!t.done).length} ✦`;
 }
 function route(){const h=location.hash.slice(1);const nv=V[h]?h:'home';if(nv!==view){keep={};view=nv;scrollTo(0,0)}render()}
@@ -715,6 +743,7 @@ function setChips(){document.querySelectorAll('#tc .chip').forEach(b=>b.classLis
 $('#main').addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='nq'){nFilter=e.target.value;render();return}
+  if(id==='qa2'){syncQd();return}
   if(id==='ta'){dr.mAmt=e.target.value!=='';updHint();return}
   if(id!=='tt')return;
   const p=parseTx(e.target.value);
@@ -733,12 +762,12 @@ $('#main').addEventListener('submit',e=>{
     clearKeep=true;
     if(e.target.dataset.kind==='todo')put({id:uid(),k:'todo',t:Date.now(),text:a,due:b,pri:1,done:false});
     else put({id:uid(),k:'wish',t:Date.now(),name:a,price:b?+b:'',pri:1,got:false});
-    setTimeout(()=>$('#qa1')?.focus(),0)}
+    const kd=e.target.dataset.kind;setTimeout(()=>{$('#qa1')?.focus();if(kd==='todo'&&$('#qa2')){$('#qa2').value=b;syncQd()}},0)}
 });
 
 /* ---------- clicks ---------- */
 $('#main').addEventListener('click',e=>{
-  const t=e.target.closest('[data-new],[data-ed],[data-rm],[data-tf],[data-mo],[data-day],[data-q],[data-ty],[data-cat],[data-ms],[data-mm],[data-txf],[data-pay],[data-goals],[data-cf],[data-evc],#clr');if(!t)return;
+  const t=e.target.closest('[data-new],[data-ed],[data-rm],[data-tf],[data-mo],[data-day],[data-q],[data-ty],[data-cat],[data-ms],[data-mm],[data-txf],[data-pay],[data-goals],[data-qd],[data-cf],[data-evc],#clr');if(!t)return;
   const ds=t.dataset;
   if(ds.new)openEd(ds.new);
   else if(ds.ed){const it=items.get(ds.ed);if(it)openEd(it.k,it)}
@@ -751,6 +780,7 @@ $('#main').addEventListener('click',e=>{
   else if(ds.ty){dr.type=ds.ty;dr.cat=null;dr.mCat=false;dr.mType=true;render()}
   else if(ds.cat){dr.cat=dr.cat===ds.cat?null:ds.cat;dr.mCat=!!dr.cat;setChips();updHint()}
   else if(ds.goals){openEd('goals',prof())}
+  else if(ds.qd!==undefined){const i=$('#qa2');if(i){i.value=ds.qd===''?'':addDays(TODAY,+ds.qd);syncQd()}}
   else if(ds.cf){calF=ds.cf;render()}
   else if(ds.evc){openEd('evc',prof(),false,true)}
   else if(ds.mo){calMon=shiftM(calMon,+ds.mo);render()}
