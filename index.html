@@ -357,9 +357,13 @@ const PRI={1:'ทั่วไป',2:'สำคัญ',3:'ด่วนมาก'}
 const CAT={out:[['food','ค่ากิน','#ffb38a'],['travel','เดินทาง','#bcd0f5'],['shop','ช้อปปิ้ง','#ffc8ef'],['home','ค่าเช่า/ที่พัก','#dccbff'],['bill','น้ำ ไฟ เน็ต','#d6ee6f'],['study','การเรียน','#9fd8cf'],['beauty','สุขภาพ/ความงาม','#ff9fc4'],['fun','บันเทิง','#ffe14d'],['debt','จ่ายหนี้','#d7b9c6'],['other','อื่นๆ','#e8dcd0']],
  in:[['parent','พ่อแม่ให้','#ffc8ef'],['salary','เงินเดือน','#d6ee6f'],['side','งานเสริม','#bcd0f5'],['sell','ขายของ','#ffe14d'],['back','ได้เงินคืน','#dccbff'],['otherin','อื่นๆ','#e8dcd0']]};
 const CM={};for(const ty in CAT)CAT[ty].forEach(([k,l,c])=>CM[k]={l,c,ty});
+const BASECAT={out:CAT.out.slice(),in:CAT.in.slice()};
+const MPAL=['#a0e7a8','#f7b2ad','#b9e3f9','#ffd27f','#e2b6ff','#ffb38a','#bcd0f5','#ffc8ef','#dccbff','#d6ee6f','#9fd8cf','#ffe14d'];
+const myCats=()=>{const p=items.get('profile');return p&&Array.isArray(p.mcat)?p.mcat:[]};
+function syncCats(){const mc=myCats().map(c=>[c[0],c[1],c[2]]);for(const ty of ['out','in'])CAT[ty]=BASECAT[ty].concat(mc);mc.forEach(c=>CM[c[0]]={l:c[1],c:c[2],ty:'both'})}
 const KW=[['parent',/(พ่อ|แม่|ป๊า|ม๊า|ปู่|ย่า|ตา|ยาย|พี่).{0,8}(ให้|โอน)/],['salary',/เงินเดือน/],['back',/ได้คืน|คืนเงิน|ได้เงินคืน/],['sell',/ขายได้|ขายของ/],['side',/ค่าจ้าง|รับงาน|งานเสริม|ฟรีแลนซ์|ได้เงิน/],
  ['bill',/เน็ต|ค่าไฟ|ค่าน้ำ(?!ปั่น|แข็ง)|โทรศัพท์|ค่าโทร|netflix|spotify|youtube|icloud|รายเดือน/i],['home',/ค่าเช่า|ค่าห้อง|ค่าหอ|คอนโด/],['travel',/รถ|bts|mrt|grab|bolt|แท็กซี่|วิน|น้ำมัน|ทางด่วน|เรือ/i],['study',/เรียน|คอร์ส|หนังสือ|ติว|ชีท/],['beauty',/ยา|หมอ|คลินิก|สกินแคร์|ครีม|ลิป|ทำผม|ทำเล็บ/],['fun',/หนัง|เกม|คอนเสิร์ต|เที่ยว|คาราโอเกะ/],['shop',/shopee|lazada|ซื้อ|เสื้อ|รองเท้า|กระเป๋า|ช้อป/i],['food',/กิน|ข้าว|กาแฟ|ชา|ขนม|ก๋วยเตี๋ยว|ส้มตำ|ชาบู|หมูกระทะ|เซเว่น|7-11|อาหาร|ร้าน|น้ำ|ไก่|หมู|บุฟเฟ่ต์|เค้ก/i]];
-const guess=s=>{for(const[k,re]of KW)if(re.test(s))return k;return null};
+const guess=s=>{const low=String(s).toLowerCase();for(const c of myCats()){const ws=[c[1],...(c[4]||[])];for(const w of ws)if(w&&String(w).length>=2&&low.includes(String(w).toLowerCase()))return c[0]}for(const[k,re]of KW)if(re.test(s))return k;return null};
 /* ---------- slip reader (OCR in the browser, image never leaves the device) ---------- */
 let slip={st:'',msg:'',url:'',raw:'',pct:0},ocrWorker=null;
 function slipHTML(){
@@ -422,7 +426,7 @@ async function handleSlip(file){
   try{raw=await ocr(file)}catch(e){console.error(e);slip.st='bad';slip.msg=navigator.onLine===false?'ต้องต่อเน็ตครั้งแรกเพื่อโหลดตัวอ่านสลิป ลองใหม่อีกครั้ง':'อ่านสลิปไม่สำเร็จ ลองใหม่ หรือพิมพ์เองได้เลย';render();return}
   const p=parseSlip(raw);slip.raw=raw.trim();
   if(!p.amt){slip.st='bad';slip.msg='อ่านจำนวนเงินไม่เจอ ลองครอปรูปให้เห็นตัวเลขชัดๆ หรือพิมพ์จำนวนเงินเองได้';render();return}
-  dr.type=p.type;dr.mType=true;dr.cat=p.cat&&CM[p.cat]&&CM[p.cat].ty===p.type?p.cat:null;dr.mCat=!!dr.cat;dr.mAmt=true;dr.ref=p.ref||'';
+  dr.type=p.type;dr.mType=true;dr.cat=p.cat&&CM[p.cat]&&(CM[p.cat].ty===p.type||CM[p.cat].ty==='both')?p.cat:null;dr.mCat=!!dr.cat;dr.mAmt=true;dr.ref=p.ref||'';
   const setv=(id,v)=>{keep[id]=v;const el=document.getElementById(id);if(el)el.value=v};
   setv('tt',[p.memo,p.to].filter(Boolean).join(' · ')||(p.type==='in'?'รับเงินโอน':'โอนเงิน'));setv('ta',String(p.amt));if(p.date)setv('td',p.date);
   const dup=p.ref&&of('tx').find(x=>x.ref===p.ref);
@@ -563,7 +567,7 @@ home(){
    <div class="qn"><button data-q="-1" aria-label="ก่อนหน้า">←</button><button data-q="1" aria-label="ถัดไป">→</button></div></section>`},
 
 money(){
-  const barsHTML=(by,mx)=>{const cb=cbOf(),sp=Object.fromEntries(by),keys=[...new Set([...by.map(b=>b[0]),...Object.keys(cb).filter(k=>+cb[k]>0&&CM[k]&&CM[k].ty==='out')])];
+  const barsHTML=(by,mx)=>{const cb=cbOf(),sp=Object.fromEntries(by),keys=[...new Set([...by.map(b=>b[0]),...Object.keys(cb).filter(k=>+cb[k]>0&&CM[k]&&CM[k].ty!=='in')])];
     if(!keys.length)return'<p class="mut">ยังไม่มีรายจ่ายในเดือนนี้ ลองกด “ตั้งเป้าแต่ละหมวด” เช่น ค่ารถเดือนละ ฿600</p>';
     keys.sort((a,b)=>(sp[b]||0)-(sp[a]||0));
     return`<div class="bars">${keys.map(k=>{const c=CM[k]||CM.other,v=sp[k]||0,lim=+cb[k]||0,w=lim?Math.min(100,v/lim*100):v/mx*100,st=lim?(v>lim?'over':v>=lim*.8?'near':''):'';
@@ -597,7 +601,7 @@ money(){
      <div class="seg"><button type="button" data-ty="out" class="${dr.type==='out'?'on':''}">รายจ่าย</button><button type="button" data-ty="in" class="${dr.type==='in'?'on':''}">รายรับ</button></div>
      <label class="f">จดอะไร<input class="in" id="tt" data-k autocomplete="off" placeholder="${dr.type==='in'?'เช่น พ่อให้ 1000':'เช่น ข้าวมันไก่ 50 ร้านป้าแดง'}"></label>
      <div class="two"><label class="f">จำนวนเงิน (บาท)<input class="in" id="ta" data-k type="number" inputmode="decimal" min="0" step="any"></label><label class="f">วันที่<input class="in" id="td" data-k type="date" value="${TODAY}"></label></div>
-     <div class="chips" id="tc">${cats.map(([k,l,c])=>`<button type="button" class="chip ${sel===k?'on':''}" data-cat="${k}" style="--cc:${c}">${l}</button>`).join('')}</div>
+     <div class="chips" id="tc">${cats.map(([k,l,c])=>`<button type="button" class="chip ${sel===k?'on':''}" data-cat="${esc(k)}" style="--cc:${c}">${esc(l)}</button>`).join('')}<button type="button" class="chip" data-addcat="1" style="border-style:dashed">+ เพิ่มหมวด</button></div>
      <div class="hint" id="th">พิมพ์ตัวเลขในข้อความได้เลย ระบบจะใส่จำนวนเงินและเลือกหมวดให้</div>
      <button class="btn">บันทึก</button></form>
     <div><div class="sh" style="margin-bottom:12px"><h3 class="scr" style="font-size:26px;color:var(--bur)">ใช้ไปกับอะไรบ้าง</h3><button class="btn sm o" data-goals="1">ตั้งเป้าแต่ละหมวด</button></div>
@@ -760,6 +764,7 @@ $('#mebtn').onclick=()=>{const p=prof();if(p)openEd('profile',p)};
 
 function syncQd(){const v=$('#qa2')?.value||'';document.querySelectorAll('[data-qd]').forEach(b=>{const k=b.dataset.qd;b.classList.toggle('on',k===''?!v:v===addDays(TODAY,+k))})}
 function render(){
+  syncCats();
   const gk=gateState(),p=prof();
   if(gk){document.body.classList.add('gated');if(gk!==gateKey)renderGate(gk);return}
   gateKey='';
@@ -782,7 +787,8 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{if(e.target.closest('[data-focus]'))focusTt=true});
 
 /* ---------- dialog ---------- */
-const catOpts=(sel,ty)=>Object.entries(CAT).filter(([t])=>!ty||t===ty).map(([t,a])=>`<optgroup label="${t==='in'?'รายรับ':'รายจ่าย'}">${a.map(([k,l])=>`<option value="${k}" ${sel===k?'selected':''}>${l}</option>`).join('')}</optgroup>`).join('');
+const catOpts=(sel,ty)=>{const mine=new Set(myCats().map(c=>c[0]));const grp=(label,arr)=>arr.length?`<optgroup label="${label}">${arr.map(([k,l])=>`<option value="${esc(k)}" ${sel===k?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`:'';
+  return Object.entries(BASECAT).filter(([t])=>!ty||t===ty).map(([t,a])=>grp(t==='in'?'รายรับ':'รายจ่าย',a)).join('')+grp('หมวดของฉัน',CAT.out.filter(c=>mine.has(c[0])))};
 const FORMS={
  note:{t:'โน้ต',c:'var(--pink)',f:n=>`<label class="f">หัวข้อ<input class="in" name="title" value="${esc(n.title)}"></label><label class="f">รายละเอียด<textarea class="in" name="body">${esc(n.body)}</textarea></label><div class="sw">${Object.entries(NOTEC).map(([k,v])=>`<input type="radio" name="color" value="${k}" style="--s:${v}" ${(n.color||'p')===k?'checked':''} aria-label="สี">`).join('')}</div><label class="cb"><input type="checkbox" name="pin" ${n.pin?'checked':''}> ปักหมุดไว้ด้านบน</label>`,ok:d=>d.title||d.body},
  wish:{t:'ของที่อยากได้',c:'var(--orange)',f:w=>`<label class="f">ชื่อของ<input class="in" name="name" value="${esc(w.name)}" required></label><div class="two"><label class="f">ราคา (บาท)<input class="in" name="price" type="number" inputmode="decimal" min="0" value="${esc(w.price)}"></label><label class="f">อยากได้แค่ไหน<select class="in" name="pri">${[1,2,3].map(p=>`<option value="${p}" ${(w.pri||1)==p?'selected':''}>${['เฉยๆ','อยากได้','อยากได้มาก'][p-1]}</option>`).join('')}</select></label></div><label class="f">ลิงก์ร้านค้า (https://…)<input class="in" name="url" type="url" value="${esc(w.url)}"></label><label class="f">โน้ต (สี ไซซ์ ร้าน)<input class="in" name="note" value="${esc(w.note)}"></label><label class="cb"><input type="checkbox" name="got" ${w.got?'checked':''}> ได้มาแล้ว</label>`,ok:d=>d.name},
@@ -793,13 +799,19 @@ const FORMS={
  bill:{t:'ค่าใช้จ่ายประจำ',c:'var(--lime)',f:b=>`<label class="f">ชื่อรายการ<input class="in" name="name" value="${esc(b.name)}" placeholder="เช่น ค่าเช่าห้อง ค่าเน็ต" required></label><div class="two"><label class="f">จำนวนเงิน / เดือน<input class="in" name="amt" type="number" inputmode="decimal" min="0" step="any" value="${esc(b.amt)}" required></label><label class="f">จ่ายทุกวันที่<input class="in" name="day" type="number" min="1" max="31" value="${esc(b.day||1)}"></label></div><label class="f">หมวด<select class="in" name="cat">${catOpts(b.cat||'bill','out')}</select></label>`,ok:d=>d.name&&d.amt>0},
  debt:{t:'หนี้สิน',c:'var(--pink)',f:d=>`<label class="f">ชื่อคน / ที่ไหน<input class="in" name="who" value="${esc(d.who)}" placeholder="เช่น เพื่อนมิ้นท์ บัตรเครดิต" required></label><label class="f">ประเภท<select class="in" name="dir"><option value="owe" ${d.dir!=='lend'?'selected':''}>เราติดเขา (เรายืม)</option><option value="lend" ${d.dir==='lend'?'selected':''}>เขาติดเรา (ให้ยืม)</option></select></label><div class="two"><label class="f">ยอดทั้งหมด<input class="in" name="total" type="number" inputmode="decimal" min="0" step="any" value="${esc(d.total)}" required></label><label class="f">คืนแล้ว<input class="in" name="paid" type="number" inputmode="decimal" min="0" step="any" value="${esc(d.paid||0)}"></label></div><label class="f">กำหนดคืน<input class="in" name="due" type="date" value="${esc(d.due)}"></label><label class="f">โน้ต<input class="in" name="note" value="${esc(d.note)}"></label>`,ok:d=>d.who&&d.total>0},
  profile:{t:'โปรไฟล์',c:'var(--pink)',f:p=>`${acctLine()}<label class="f">ชื่อเล่น<input class="in" name="name" maxlength="30" value="${esc(p.name)}" required></label>${avPick(p.av)}<label class="f">งบใช้จ่ายต่อเดือน<input class="in" name="budget" type="number" inputmode="decimal" min="0" value="${esc(p.budget)}"></label><button type="button" class="btn o" id="logout" style="align-self:flex-start">ออกจากระบบ</button><p class="how">ออกจากระบบแล้วข้อมูลยังอยู่ครบ เข้าสู่ระบบใหม่ก็เจอเหมือนเดิม</p>`,ok:d=>d.name},
+ mcat:{t:'หมวดของฉัน',c:'var(--lime)',f:()=>{const mc=myCats(),used=new Set(mc.map(c=>c[2])),dc=MPAL.find(x=>!used.has(x))||MPAL[0];
+   return`<p class="mut" style="margin:0">ตั้งชื่อหมวดได้เลย เช่น เงินจากการดูดวง ค่าหาร ค่าขนม ใช้ได้ทั้งรายรับและรายจ่าย</p>
+   <label class="f">ชื่อหมวดใหม่<input class="in" name="nl" maxlength="20" placeholder="เช่น เงินจากการดูดวง"></label>
+   <div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mut)">สีของหมวด<div class="sw">${MPAL.map(x=>`<input type="radio" name="nc" value="${x}" style="--s:${x}" ${x===dc?'checked':''} aria-label="สี">`).join('')}</div></div>
+   ${mc.length?`<h4 style="margin:6px 0 0;font-size:16px">หมวดที่เพิ่มไว้</h4><p class="mut" style="margin:0;font-size:13px">แก้ชื่อได้ หรือติ๊กลบถ้าไม่ใช้แล้ว (รายการเก่าในหมวดที่ลบจะแสดงเป็น "อื่นๆ")</p>${mc.map(([k,l,c])=>`<div class="catrow"><span class="dot" style="--cc:${c};width:22px;height:22px"></span><input class="in" name="l_${esc(k)}" value="${esc(l)}" maxlength="20" aria-label="ชื่อหมวด"><label class="cb" style="font-size:14px"><input type="checkbox" name="del_${esc(k)}"> ลบ</label></div>`).join('')}`:''}
+   <p class="mut" style="margin:0;font-size:13px">ถ้าพิมพ์รายการที่มีชื่อหมวดอยู่ในข้อความ ระบบจะเลือกหมวดนั้นให้เอง</p>`},ok:()=>true},
  goals:{t:'เป้าใช้จ่ายรายเดือน',c:'var(--lime)',f:p=>`<p class="mut" style="margin:0">ใส่เฉพาะหมวดที่อยากคุม เว้นว่างได้ ถ้าใช้ใกล้ถึงหรือเกินเป้า สมุดจะเตือน</p><label class="f">งบรวมทั้งเดือน<input class="in" name="budget" type="number" inputmode="decimal" min="0" value="${esc(p.budget)}" placeholder="ไม่ใส่ก็ได้"></label><div class="two">${CAT.out.map(([k,l,c])=>`<label class="f"><span style="display:flex;align-items:center"><span class="dot" style="--cc:${c};margin:0 6px 0 0"></span>${l}</span><input class="in" name="cb_${k}" type="number" inputmode="decimal" min="0" placeholder="฿" value="${esc((p.cb||{})[k]||'')}"></label>`).join('')}</div>`,ok:()=>true},
  pay:{t:'บันทึกการคืนเงิน',c:'var(--pink)',f:d=>`<p class="mut" style="margin:0">${esc(d.who)} · เหลือ ${baht(Math.max(0,(+d.total||0)-(+d.paid||0)))}</p><label class="f">จำนวนเงิน<input class="in" name="amt" type="number" inputmode="decimal" min="0" step="any" value="${Math.max(0,(+d.total||0)-(+d.paid||0))}" required></label><label class="cb"><input type="checkbox" name="rec" checked> บันทึกลง${d.dir==='lend'?'รายรับ':'รายจ่าย'}ด้วย</label>`,ok:d=>d.amt>0}
 };
 let editing=null;
 function openEd(k,it,isPay){
   const F=FORMS[isPay?'pay':k];editing={k,it,isPay};const d=$('#dlg');d.style.setProperty('--c',F.c);
-  $('#frm').innerHTML=`<h3>${isPay||k==='profile'||k==='goals'||k==='evc'?'':it?'แก้ไข':'เพิ่ม'}${F.t}</h3>${F.f(it||{})}<div class="acts">${it&&!isPay&&k!=='profile'&&k!=='goals'&&k!=='evc'?'<button type="button" class="btn del" id="fdel">ลบ</button>':''}<button type="button" class="btn o" id="fx">ยกเลิก</button><button class="btn">บันทึก</button></div>`;
+  $('#frm').innerHTML=`<h3>${isPay||k==='profile'||k==='goals'||k==='evc'||k==='mcat'?'':it?'แก้ไข':'เพิ่ม'}${F.t}</h3>${F.f(it||{})}<div class="acts">${it&&!isPay&&k!=='profile'&&k!=='goals'&&k!=='evc'&&k!=='mcat'?'<button type="button" class="btn del" id="fdel">ลบ</button>':''}<button type="button" class="btn o" id="fx">ยกเลิก</button><button class="btn">บันทึก</button></div>`;
   try{d.showModal()}catch(e){d.setAttribute('open','')}
   const fi=$('#frm .in');if(fi&&!it)fi.focus();
   fillEmail($('#frm'));
@@ -815,11 +827,16 @@ $('#frm').addEventListener('submit',ev=>{
   if(k==='evc'){let cs=evCats().filter(([c])=>!d['del_'+c]).map(([c,l,col])=>[c,(d['l_'+c]||l).slice(0,20),col]);if(d.new1){const r=addCat(d.new1);cs=r.cs.filter(([c])=>!d['del_'+c]).map(([c,l,col])=>[c,(d['l_'+c]||l).slice(0,20),col])}
     if(calF!=='all'&&!cs.some(c=>c[0]===calF))calF='all';put({...prof(),evc:cs});closeEd();toast('บันทึกหมวดหมู่แล้ว');return}
   if(k==='ev'){if(d.newcat){const r=addCat(d.newcat);put({...prof(),evc:r.cs});d.cat=r.k}delete d.newcat;if(!d.cat)d.cat='';}
+  if(k==='mcat'){let mc=myCats().filter(([c])=>!d['del_'+c]).map(([c,l,col])=>[c,(d['l_'+c]||l).trim().slice(0,20)||l,col,'both']);
+    let nk=null;const nl=(d.nl||'').trim().slice(0,20);
+    if(nl){const ex=[...BASECAT.out,...BASECAT.in,...mc].find(c=>c[1]===nl);if(ex)nk=ex[0];else{nk='u'+uid();mc.push([nk,nl,d.nc||MPAL[0],'both'])}}
+    if(nk&&(!CM[nk]||CM[nk].ty==='both'||CM[nk].ty===dr.type)){dr.cat=nk;dr.mCat=true}else if(dr.cat&&d['del_'+dr.cat]){dr.cat=null;dr.mCat=false}
+    put({...prof(),mcat:mc});closeEd();toast(nl?'เพิ่มหมวด "'+nl+'" แล้ว':'บันทึกหมวดแล้ว');return}
   if(k==='goals'){const cb={};for(const key in d)if(key.startsWith('cb_')&&+d[key]>0)cb[key.slice(3)]=+d[key];put({...prof(),cb,budget:d.budget===''?'':+d.budget});closeEd();toast('บันทึกเป้าแล้ว');return}
   if(isPay){put({...it,paid:(+it.paid||0)+d.amt});const own=it.dir!=='lend';
     if(d.rec)put({id:uid(),k:'tx',t:Date.now(),type:own?'out':'in',cat:own?'debt':'back',amt:d.amt,note:(own?'คืนเงิน ':'ได้เงินคืนจาก ')+it.who,date:TODAY});
     closeEd();toast('บันทึกการคืนเงินแล้ว');return}
-  if(k==='tx'&&CM[d.cat]&&CM[d.cat].ty!==d.type)d.cat=d.type==='in'?'otherin':'other';
+  if(k==='tx'&&CM[d.cat]&&CM[d.cat].ty!=='both'&&CM[d.cat].ty!==d.type)d.cat=d.type==='in'?'otherin':'other';
   if(k==='bill')d.day=Math.min(31,Math.max(1,d.day||1));
   put({...(it||{id:uid(),k,t:Date.now()}),...d});closeEd();toast('บันทึกแล้ว');
 });
@@ -836,7 +853,7 @@ $('#main').addEventListener('input',e=>{
   if(id!=='tt')return;
   const p=parseTx(e.target.value);
   if(!dr.mAmt){$('#ta').value=p.amt??''}
-  if(p.cat&&!dr.mCat){const ty=CM[p.cat].ty;if(ty!==dr.type){if(dr.mType){$('#th').textContent='';return}dr.type=ty;dr.cat=p.cat;render();return}dr.cat=p.cat;setChips()}
+  if(p.cat&&!dr.mCat){const ty=CM[p.cat].ty;if(ty!=='both'&&ty!==dr.type){if(dr.mType){$('#th').textContent='';return}dr.type=ty;dr.cat=p.cat;render();return}dr.cat=p.cat;setChips()}
   updHint();
 });
 $('#main').addEventListener('submit',e=>{
@@ -856,7 +873,7 @@ $('#main').addEventListener('submit',e=>{
 
 /* ---------- clicks ---------- */
 $('#main').addEventListener('click',e=>{
-  const t=e.target.closest('[data-new],[data-ed],[data-rm],[data-tf],[data-mo],[data-day],[data-q],[data-ty],[data-cat],[data-ms],[data-mm],[data-txf],[data-pay],[data-goals],[data-qd],[data-cf],[data-evc],#clr');if(!t)return;
+  const t=e.target.closest('[data-new],[data-ed],[data-rm],[data-tf],[data-mo],[data-day],[data-q],[data-ty],[data-cat],[data-ms],[data-mm],[data-txf],[data-pay],[data-goals],[data-qd],[data-addcat],[data-cf],[data-evc],#clr');if(!t)return;
   const ds=t.dataset;
   if(ds.new)openEd(ds.new);
   else if(ds.ed){const it=items.get(ds.ed);if(it)openEd(it.k,it)}
@@ -869,6 +886,7 @@ $('#main').addEventListener('click',e=>{
   else if(ds.ty){dr.type=ds.ty;dr.cat=null;dr.mCat=false;dr.mType=true;render()}
   else if(ds.cat){dr.cat=dr.cat===ds.cat?null:ds.cat;dr.mCat=!!dr.cat;setChips();updHint()}
   else if(ds.goals){openEd('goals',prof())}
+  else if(ds.addcat){openEd('mcat',prof())}
   else if(ds.qd!==undefined){const i=$('#qa2');if(i){i.value=ds.qd===''?'':addDays(TODAY,+ds.qd);syncQd()}}
   else if(ds.cf){calF=ds.cf;render()}
   else if(ds.evc){openEd('evc',prof(),false,true)}
