@@ -248,8 +248,12 @@ footer b{font:700 22px Mali,serif;color:var(--pink);margin-right:10px}
 .slipres img{width:58px;height:78px;object-fit:cover;border-radius:8px;border:1.5px solid var(--ink);flex:none}
 .slipres.ok{background:color-mix(in srgb,var(--lime) 35%,var(--paper));color:var(--ink)}
 .slipres.load{background:color-mix(in srgb,var(--lime) 25%,var(--paper))}.slipres.bad{background:#ffe3dc;color:#2a1520}.slipres.warn{background:#fff1b8;color:#2a1520}
+.slipx{margin:-4px -4px 0 0;color:var(--ink)}
 .slipres details{margin-top:4px}.slipres pre{white-space:pre-wrap;font-size:12px;max-height:180px;overflow:auto;background:color-mix(in srgb,var(--ink) 6%,transparent);padding:8px;border-radius:8px}
 .slipbar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden;margin-top:6px}.slipbar i{display:block;height:100%;background:var(--orange);transition:width .2s}
+.wn{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wp{display:inline-block;font:600 16px Mali,sans-serif;margin-right:8px}
+.wimg{display:block;width:52px;height:52px;object-fit:cover;border-radius:10px;border:1.5px solid var(--ink);flex:none;background:#fff}
 .hint.bad{color:light-dark(#b3261e,#ffb4a6);font-weight:600}
 .toast.warn{background:var(--orange);color:#2a1520;border-color:#2a1520}
 .bar span:last-child{white-space:nowrap;font-family:Mali,serif}
@@ -369,7 +373,7 @@ let slip={st:'',msg:'',url:'',raw:'',pct:0},ocrWorker=null;
 function slipHTML(){
   const b=`<label class="slipbtn">${stk('camera','var(--pink)',-6,40)}<span>อ่านจากสลิปโอนเงิน<small>เลือกรูปสลิป ระบบจะกรอกยอด วันที่ และประเภทให้</small></span><input type="file" id="slipf" accept="image/*"></label>`;
   if(!slip.st)return b;
-  return b+`<div class="slipres ${slip.st}">${slip.url?`<img src="${slip.url}" alt="สลิปที่เลือก">`:''}<div style="flex:1;min-width:0"><div id="slipmsg">${esc(slip.msg)}</div>${slip.st==='load'?`<div class="slipbar"><i style="width:${slip.pct}%"></i></div>`:''}${slip.raw?`<details><summary>ดูข้อความที่อ่านได้</summary><pre>${esc(slip.raw)}</pre></details>`:''}</div></div>`;
+  return b+`<div class="slipres ${slip.st}">${slip.url?`<img src="${slip.url}" alt="สลิปที่เลือก">`:''}<div style="flex:1;min-width:0"><div id="slipmsg">${esc(slip.msg)}</div>${slip.st==='load'?`<div class="slipbar"><i style="width:${slip.pct}%"></i></div>`:''}${slip.raw?`<details><summary>ดูข้อความที่อ่านได้</summary><pre>${esc(slip.raw)}</pre></details>`:''}</div>${slip.st==='load'?'':`<button type="button" class="ico slipx" id="slipclear" aria-label="ลบสลิปนี้" title="ลบสลิปนี้">${I.del}</button>`}</div>`;
 }
 function slipSet(st,msg,pct){slip.st=st;slip.msg=msg;if(pct!=null)slip.pct=pct;const m=$('#slipmsg'),bar=$('.slipbar i');if(m&&st==='load'&&$('.slipres.load')){m.textContent=msg;if(bar)bar.style.width=slip.pct+'%'}else render()}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s)})}
@@ -418,6 +422,10 @@ function parseSlip(raw){
   const time=(t.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/)||[])[0]||'';
   return{amt,date:slipDate(t),type,memo,to,ref:rf?rf[1]:'',time,cat:(memo||to)?guess(memo+' '+to):null};
 }
+function clearSlip(){
+  if(slip.url)URL.revokeObjectURL(slip.url);const had=!!slip.filled;slip={st:'',msg:'',url:'',raw:'',pct:0};
+  if(had){const sv=(id,v)=>{keep[id]=v;const el=document.getElementById(id);if(el)el.value=v};sv('tt','');sv('ta','');sv('td',TODAY);dr.cat=null;dr.mCat=false;dr.mAmt=false;dr.ref=''}
+  render();toast('ลบสลิปแล้ว');setTimeout(()=>$('#tt')?.focus({preventScroll:true}),0)}
 async function handleSlip(file){
   if(!file)return;if(!/^image\//.test(file.type)){slip={st:'bad',msg:'ไฟล์นี้ไม่ใช่รูปภาพ เลือกรูปสลิป (jpg/png) แทนนะ',url:'',raw:'',pct:0};render();return}
   if(slip.url)URL.revokeObjectURL(slip.url);
@@ -432,7 +440,28 @@ async function handleSlip(file){
   const dup=p.ref&&of('tx').find(x=>x.ref===p.ref);
   slip.st=dup?'warn':'';slip.msg=dup?`สลิปนี้เคยบันทึกไปแล้ว (${thDate(dup.date)} ${baht(dup.amt)}) ถ้าบันทึกอีกจะซ้ำนะ`:'';
   if(!dup){slip.st='ok';slip.msg=`อ่านได้: ${p.type==='in'?'รายรับ':'รายจ่าย'} ${baht(p.amt)}${p.date?' · '+thDate(p.date,{day:'numeric',month:'short',year:'numeric'}):' · ไม่เจอวันที่ (ใส่เป็นวันนี้)'}${p.time?' · '+p.time+' น.':''} — ตรวจให้ถูก เลือกหมวด แล้วกดบันทึก`}
-  render();updHint();
+  slip.filled=true;render();updHint();
+}
+
+/* ---------- product links (wishlist) ---------- */
+const isURL=s=>/^https?:\/\/\S+$/i.test(String(s).trim());
+const findURL=s=>(String(s).match(/https?:\/\/[^\s"'<>]+/i)||[])[0]||'';
+function slugName(u){try{const p=decodeURIComponent(new URL(u).pathname);const m=p.match(/^\/(?:product\/)?(.+?)-i\.\d+\.\d+/)||p.match(/\/products\/(.+?)-i\d+(?:-s\d+)?\.html/);return m?m[1].replace(/[-_]+/g,' ').trim().slice(0,120):''}catch(e){return''}}
+function shopName(u){try{const h=new URL(u).hostname;return /shopee|shp\.ee|shope\.ee/i.test(h)?'Shopee':/lazada/i.test(h)?'Lazada':/tiktok/i.test(h)?'TikTok Shop':''}catch(e){return''}}
+async function linkPreview(u){
+  const base={ok:false,url:u,name:slugName(u),price:null,image:'',shop:shopName(u)};
+  try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
+    const r=await fetch('/api/link-preview?url='+encodeURIComponent(u),{signal:c.signal});clearTimeout(tm);
+    if(!r.ok)return base;const j=await r.json();return{...base,...j,name:j.name||base.name,shop:j.shop||base.shop}}catch(e){return base}}
+async function addFromLink(raw,price){
+  const u=findURL(raw);const btn=$('#qabtn');if(btn){btn.disabled=true;btn.textContent='กำลังดึงข้อมูล…'}
+  const p=await linkPreview(u);if(btn){btn.disabled=false;btn.textContent='เพิ่ม'}
+  const extra=raw.replace(u,'').trim();
+  const name=(p.name||extra||'สินค้าจากลิงก์').slice(0,120);
+  const it={id:uid(),k:'wish',t:Date.now(),name,price:price?+price:(p.price||''),pri:1,got:false,url:/^https:\/\//.test(p.url)?p.url:(/^https:\/\//.test(u)?u:''),...(p.image?{img:p.image}:{}),...(p.shop?{shop:p.shop}:{})};
+  clearKeep=true;put(it);
+  toast(p.name?`เพิ่ม "${name.slice(0,40)}${name.length>40?'…':''}" แล้ว${p.price&&!price?' · '+baht(p.price):''}`:'ดึงชื่อสินค้าไม่ได้ แตะรายการเพื่อแก้ชื่อเองได้',null,!p.name);
+  setTimeout(()=>$('#qa1')?.focus(),0);
 }
 
 function parseTx(s){
@@ -514,7 +543,9 @@ function dueTag(t){if(!t.due)return'';if(t.done)return`<span class="tag">${thDat
 const todoSort=(a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0)||((b.pri||1)-(a.pri||1))||(a.t-b.t);
 const rm=id=>`<button class="ico" data-rm="${esc(id)}" aria-label="ลบ">${I.del}</button>`;
 const todoRow=(t,hide)=>`<div class="row ${t.done?'done':''}" style="--c:var(--blue)"><input type="checkbox" class="ck" data-tg="${esc(t.id)}" ${t.done?'checked':''} aria-label="เสร็จแล้ว"><div class="tx" data-ed="${esc(t.id)}"><b>${esc(t.text)}</b>${hide?'':dueTag(t)}${t.pri>1?`<span class="tag c" style="--cc:var(--pink)">${PRI[t.pri]}</span>`:''}</div>${rm(t.id)}</div>`;
-const wishRow=w=>`<div class="row ${w.got?'done':''}" style="--c:var(--orange)"><input type="checkbox" class="ck" data-tg="${esc(w.id)}" ${w.got?'checked':''} aria-label="ได้แล้ว"><div class="tx" data-ed="${esc(w.id)}"><b>${esc(w.name)}</b>${w.pri>1?`<span class="tag c" style="--cc:var(--pink)">${w.pri==3?'อยากได้มาก':'อยากได้'}</span>`:''}${w.note?`<span class="mut">${esc(w.note)}</span>`:''}</div>${/^https:\/\//.test(w.url||'')?`<a class="ico" href="${esc(w.url)}" target="_blank" rel="noopener" aria-label="เปิดลิงก์">${I.link}</a>`:''}<div class="amt">${w.price?baht(w.price):''}</div>${rm(w.id)}</div>`;
+const SHOPC={Shopee:'#ffb38a',Lazada:'#bcd0f5','TikTok Shop':'#dccbff'};
+const wishRow=w=>{const link=/^https:\/\//.test(w.url||'')?w.url:'',img=/^https:\/\//.test(w.img||'')?`<img class="wimg" src="${esc(w.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
+  return`<div class="row ${w.got?'done':''}" style="--c:var(--orange)"><input type="checkbox" class="ck" data-tg="${esc(w.id)}" ${w.got?'checked':''} aria-label="ได้แล้ว">${img?(link?`<a href="${esc(link)}" target="_blank" rel="noopener" aria-label="เปิดหน้าสินค้า" style="flex:none">${img}</a>`:img):''}<div class="tx" data-ed="${esc(w.id)}"><b class="wn">${esc(w.name)}</b>${w.price?`<span class="wp">${baht(w.price)}</span>`:''}${w.shop?`<span class="tag c" style="--cc:${SHOPC[w.shop]||'#e8dcd0'}">${esc(w.shop)}</span>`:''}${w.pri>1?`<span class="tag c" style="--cc:var(--pink)">${w.pri==3?'อยากได้มาก':'อยากได้'}</span>`:''}${w.note?`<span class="mut">${esc(w.note)}</span>`:''}</div>${link&&!img?`<a class="ico" href="${esc(link)}" target="_blank" rel="noopener" aria-label="เปิดลิงก์">${I.link}</a>`:''}${rm(w.id)}</div>`};
 const evRow=e=>{const c=evCat(e);return`<div class="ev" style="--cc:${c?c[2]:'#e8dcd0'}"><div class="tm">${esc(e.start||'ทั้งวัน')}${e.end?`<small>ถึง ${esc(e.end)}</small>`:''}</div><div class="bd" data-ed="${esc(e.id)}"><b>${esc(e.title)}</b>${c?`<span class="tag c">${esc(c[1])}</span>`:''}${e.place?`<span class="mut">${esc(e.place)}</span> `:''}${repOf(e)?`<span class="tag">${REP[repOf(e)]}</span>`:''}</div>${rm(e.id)}</div>`};
 const txRow=x=>{const c=CM[x.cat]||CM.other;return`<div class="row"><span class="dot" style="--cc:${c.c}"></span><div class="tx" data-ed="${esc(x.id)}"><b>${esc(x.note||c.l)}</b><span class="tag c" style="--cc:${c.c}">${c.l}</span>${x.bill?'<span class="tag">ประจำเดือน</span>':''}${x.slip?'<span class="tag">จากสลิป</span>':''}</div><div class="amt ${x.type==="in"?"pos":""}">${x.type==='in'?'+':'−'}${baht(x.amt)}</div>${rm(x.id)}</div>`};
 const empty=t=>`<div class="empty">${t}</div>`;
@@ -621,8 +652,9 @@ wish(){
   const ws=of('wish').sort((a,b)=>(a.got-b.got)||((b.pri||1)-(a.pri||1))||(a.t-b.t)),left=ws.filter(w=>!w.got);
   return vh('ของที่อยากได้','wishlist ของฉัน','heart','var(--orange)',`<button class="btn" data-new="wish">+ เพิ่มแบบละเอียด</button>`)+`<div class="wrap sec">
   <div class="sum"><span>${left.length} ชิ้นที่ยังไม่ได้ · ได้แล้ว ${ws.length-left.length}</span><b>${baht(left.reduce((s,w)=>s+(+w.price||0),0))}</b></div>
-  <form class="quick" id="qa" data-kind="wish"><input class="in" id="qa1" data-k name="a" placeholder="อยากได้อะไร…" autocomplete="off"><input class="in" id="qa2" data-k name="b" type="number" inputmode="decimal" min="0" placeholder="ราคา" style="flex:0 1 130px"><button class="btn">เพิ่ม</button></form>
-  ${ws.length?`<div class="list">${ws.map(wishRow).join('')}</div>`:empty('ลิสต์ยังว่าง พิมพ์ของที่อยากได้ด้านบนแล้วกดเพิ่ม')}</div>`},
+  <form class="quick" id="qa" data-kind="wish"><input class="in" id="qa1" data-k name="a" placeholder="อยากได้อะไร… หรือวางลิงก์ Shopee / Lazada" autocomplete="off" inputmode="text"><input class="in" id="qa2" data-k name="b" type="number" inputmode="decimal" min="0" placeholder="ราคา" style="flex:0 1 130px"><button class="btn" id="qabtn">เพิ่ม</button></form>
+  <p class="mut" style="margin:-8px 0 14px">วางลิงก์สินค้าแล้วกดเพิ่ม ระบบจะดึงชื่อสินค้า (และราคา รูป ถ้ามี) มาให้</p>
+  ${ws.length?`<div class="list">${ws.map(wishRow).join('')}</div>`:empty('ลิสต์ยังว่าง พิมพ์ของที่อยากได้ หรือวางลิงก์สินค้าด้านบนแล้วกดเพิ่ม')}</div>`},
 
 todo(){
   const all=of('todo'),nDone=all.filter(t=>t.done).length,TM=addDays(TODAY,1);
@@ -867,12 +899,14 @@ $('#main').addEventListener('submit',e=>{
   if(e.target.id==='qa'){e.preventDefault();const a=$('#qa1').value.trim(),b=$('#qa2').value;if(!a){$('#qa1').focus();return}
     clearKeep=true;
     if(e.target.dataset.kind==='todo')put({id:uid(),k:'todo',t:Date.now(),text:a,due:b,pri:1,done:false});
+    else if(findURL(a)){addFromLink(a,b);return}
     else put({id:uid(),k:'wish',t:Date.now(),name:a,price:b?+b:'',pri:1,got:false});
     const kd=e.target.dataset.kind;setTimeout(()=>{$('#qa1')?.focus();if(kd==='todo'&&$('#qa2')){$('#qa2').value=b;syncQd()}},0)}
 });
 
 /* ---------- clicks ---------- */
 $('#main').addEventListener('click',e=>{
+  if(e.target.closest('#slipclear')){e.preventDefault();clearSlip();return}
   const t=e.target.closest('[data-new],[data-ed],[data-rm],[data-tf],[data-mo],[data-day],[data-q],[data-ty],[data-cat],[data-ms],[data-mm],[data-txf],[data-pay],[data-goals],[data-qd],[data-addcat],[data-cf],[data-evc],#clr');if(!t)return;
   const ds=t.dataset;
   if(ds.new)openEd(ds.new);
